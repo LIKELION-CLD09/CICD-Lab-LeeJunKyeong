@@ -22,7 +22,18 @@ server:
         http-only: true
         same-site: strict
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
 app:
+  version: ${APP_VERSION:v1}
+  color: ${APP_COLOR:blue}
   seed:
     admin-email: ${SEED_ADMIN_EMAIL}
     admin-password: ${SEED_ADMIN_PASSWORD}

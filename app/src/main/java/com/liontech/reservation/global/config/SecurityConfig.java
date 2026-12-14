@@ -66,6 +66,8 @@ public class SecurityConfig {
                         // 컨트롤러 예외가 /error로 포워드될 때 401로 덮어쓰이지 않도록 허용
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/actuator/health", "/actuator/info", "/api/version").permitAll()
+                        // ... 기존 permitAll(로그인, 회원가입, swagger 등) ...
                         .anyRequest().authenticated())
 
                 // 401/403을 HTML이 아닌 공통 JSON 에러 형식으로 응답

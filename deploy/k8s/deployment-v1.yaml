@@ -1,0 +1,84 @@
+﻿# =====================================================================
+# my-app v1 Deployment
+#  - Spring Boot 예약 앱(ReservationApplication)을 deploy-lab 네임스페이스에 2개 띄움
+#  - .env로 만든 Secret(my-app-env)의 모든 값을 환경변수로 주입
+#    → application.yml이 DB_HOST, DB_PORT, DB_NAME 등으로 DB URL을 조립함
+# =====================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: my-app-v1
+  namespace: deploy-lab
+  labels:
+    app: my-app
+    version: v1
+spec:
+  replicas: 2                      # 노트북 메모리가 부족하면 1로 줄여도 됨
+  selector:
+    matchLabels:
+      app: my-app
+      version: v1
+  template:
+    metadata:
+      labels:
+        app: my-app
+        version: v1
+    spec:
+      containers:
+        - name: my-app
+          image: my-app:v1
+          imagePullPolicy: IfNotPresent   # minikube 안에 빌드해 둔 로컬 이미지를 그대로 사용
+          ports:
+            - containerPort: 8080
+
+          # -----------------------------------------------------------
+          # [1] Secret의 모든 키를 그대로 환경변수로 주입
+          #  - .env의 DB_NAME, DB_USERNAME, DB_PASSWORD, SEED_* 등이 전부 들어옴
+          #  - yaml에 비밀번호가 남지 않으므로 Git에 올려도 안전
+          # -----------------------------------------------------------
+          envFrom:
+            - secretRef:
+                name: my-app-env
+
+          # -----------------------------------------------------------
+          # [2] 쿠버네티스 환경에서만 값이 달라야 하는 항목은 env로 덮어씀
+          #  - 같은 이름이 envFrom과 env에 모두 있으면 env 쪽이 우선 적용됨
+          # -----------------------------------------------------------
+          env:
+            # 배포 버전 표시: 이 Deployment는 v1/blue로 고정
+            #  (나중에 v2 Deployment를 만들 때 여기만 v2/green으로 바꾸면 같은 Secret을 재사용 가능)
+            - name: APP_VERSION
+              value: "v1"
+            - name: APP_COLOR
+              value: "blue"
+            # .env의 host.docker.internal은 Docker Desktop 컨테이너 전용 이름이라
+            # minikube 안에서는 찾지 못할 수 있음 → minikube가 제공하는 호스트 이름으로 교체
+            - name: DB_HOST
+              value: "host.minikube.internal"
+
+          # -----------------------------------------------------------
+          # startupProbe: 기동이 끝날 때까지 liveness/readiness 검사를 보류시킴
+          #  - 이 probe가 한 번 성공해야 아래 두 probe가 동작을 시작함
+          #  - Spring Boot 기동이 느린 노트북 환경에서 기동 중 강제 재시작을 막아 줌
+          # -----------------------------------------------------------
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            periodSeconds: 5          # 5초 간격으로 확인
+            failureThreshold: 30      # 최대 5초 x 30 = 150초까지 기동을 기다려 줌
+
+          # readiness: 트래픽을 받아도 되는지 판단 (실패 시 Service 대상에서만 빠짐, 재시작 안 함)
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            periodSeconds: 5
+
+          # liveness: 기동 이후 앱이 멈췄는지 판단 (3번 연속 실패 시 컨테이너 재시작)
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            periodSeconds: 10
+            failureThreshold: 3

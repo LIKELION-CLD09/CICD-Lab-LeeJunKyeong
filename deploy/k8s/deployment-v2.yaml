@@ -1,0 +1,93 @@
+﻿# =====================================================================
+# my-app v2 Deployment (Canary 대상)
+#  - v1과 같은 Spring Boot 예약 앱의 새 버전(my-app:v2)을 1개만 띄움
+#  - v1과 동일한 Secret(my-app-env)을 재사용해 같은 DB에 접속
+#  - v1과 달라지는 값은 버전 표시(APP_VERSION/APP_COLOR)뿐
+#
+#  [수정 이력]
+#  - 기존 v2에는 envFrom(Secret)과 DB_HOST가 빠져 있었음
+#    → 앱이 application.yml 기본값(localhost)으로 MySQL에 접속하려다
+#      "Connection refused"로 기동에 실패 → CrashLoopBackOff
+#  - v1과 동일한 DB 설정과 startupProbe를 추가해 해결
+# =====================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: my-app-v2
+  namespace: deploy-lab
+  labels:
+    app: my-app
+    version: v2
+spec:
+  replicas: 1                      # Canary는 소수로 시작 (트래픽 비율은 Ingress가 결정)
+  selector:
+    matchLabels:
+      app: my-app
+      version: v2                  # v1 파드와 섞이지 않도록 version 라벨까지 매칭
+  template:
+    metadata:
+      labels:
+        app: my-app
+        version: v2                # service-v2.yaml의 selector와 일치해야 함
+    spec:
+      containers:
+        - name: my-app
+          image: my-app:v2
+          imagePullPolicy: IfNotPresent   # minikube 안에 빌드해 둔 로컬 이미지를 그대로 사용
+          ports:
+            - containerPort: 8080
+
+          # -----------------------------------------------------------
+          # [1] Secret의 모든 키를 환경변수로 주입 (v1과 동일)
+          #  - DB_NAME, DB_USERNAME, DB_PASSWORD, SEED_* 등이 전부 들어옴
+          #  - 이 블록이 없어서 v2가 DB 접속 정보를 받지 못했던 것이 장애 원인
+          # -----------------------------------------------------------
+          envFrom:
+            - secretRef:
+                name: my-app-env
+
+          # -----------------------------------------------------------
+          # [2] 쿠버네티스 환경/버전별로 달라야 하는 값만 env로 덮어씀
+          #  - 같은 이름이 envFrom과 env에 모두 있으면 env 쪽이 우선 적용됨
+          # -----------------------------------------------------------
+          env:
+            # 배포 버전 표시: 이 Deployment는 v2/green
+            #  → 응답이나 화면에서 v1(blue)과 v2(green) 중 어느 쪽이 응답했는지 구분 가능
+            - name: APP_VERSION
+              value: "v2"
+            - name: APP_COLOR
+              value: "green"
+            # .env의 host.docker.internal은 Docker Desktop 전용 이름이라 minikube에서 찾지 못함
+            # → minikube가 제공하는 호스트 이름으로 교체 (v1과 동일한 DB를 바라보게 함)
+            - name: DB_HOST
+              value: "host.minikube.internal"
+
+          # -----------------------------------------------------------
+          # startupProbe: 기동이 끝날 때까지 liveness/readiness 검사를 보류
+          #  - 기존 v2의 initialDelaySeconds(10초/20초)는 고정 대기라서,
+          #    노트북에서 기동이 그보다 오래 걸리면 liveness가 컨테이너를 죽일 수 있음
+          #  - startupProbe는 성공할 때까지 기다려 주므로 initialDelaySeconds가 필요 없음
+          # -----------------------------------------------------------
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            periodSeconds: 5          # 5초 간격으로 확인
+            failureThreshold: 30      # 최대 5초 x 30 = 150초까지 기동을 기다려 줌
+
+          # readiness: 트래픽을 받아도 되는지 판단
+          #  - 실패하면 Service 대상에서만 빠지고 재시작은 하지 않음
+          #  - Canary에서 중요: Ready가 아닌 v2로는 Ingress 트래픽이 가지 않음
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            periodSeconds: 5
+
+          # liveness: 기동 이후 앱이 멈췄는지 판단 (3번 연속 실패 시 컨테이너 재시작)
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            periodSeconds: 10
+            failureThreshold: 3

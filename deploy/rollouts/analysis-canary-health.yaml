@@ -1,0 +1,25 @@
+﻿# =====================================================================
+# canary-health AnalysisTemplate
+#  - 카나리(새 버전) Pod의 상태 주소를 반복 호출해 다음 단계로 갈지 판단하는 기준
+#  - rollout-canary.yaml의 steps에서 templateName: canary-health 로 참조함
+#    → Rollout보다 먼저 적용되어 있어야 함
+# =====================================================================
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: canary-health                 # Rollout의 templateName과 정확히 같아야 함
+  namespace: deploy-lab               # Rollout과 같은 네임스페이스에 있어야 함
+spec:
+  metrics:
+    - name: health
+      interval: 10s                   # 10초 간격으로
+      count: 5                        # 총 5번 검사
+      failureLimit: 1                 # 기준 미달은 1번까지 허용, 2번째에 실패 처리
+      consecutiveErrorLimit: 1        # 503, 시간 초과 같은 호출 오류가 연속 2번이면 중단
+      successCondition: result == "UP"
+      provider:
+        web:
+          # canary Service를 호출하므로 새 버전 Pod만 검사함
+          url: http://my-app-canary-svc.deploy-lab.svc.cluster.local/actuator/health
+          timeoutSeconds: 10          # 응답을 기다리는 최대 시간
+          jsonPath: "{$.status}"      # 응답 JSON에서 status 값만 꺼냄 (정상이면 UP)

@@ -13,6 +13,14 @@ spring:
         format_sql: true
   jackson:
     time-zone: Asia/Seoul
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+  config:
+    # 프로젝트 실행 위치(app 폴더)의 .env 파일을 properties 형식으로 읽음
+    # optional: → 파일이 없어도 에러 없이 넘어감
+    import: optional:file:.env[.properties]
 
 server:
   servlet:
@@ -39,3 +47,12 @@ app:
     admin-password: ${SEED_ADMIN_PASSWORD}
     user-email: ${SEED_USER_EMAIL}
     user-password: ${SEED_USER_PASSWORD}
+
+storage:
+  s3:
+    endpoint: ${S3_ENDPOINT:http://localhost:9000}
+    region: ${S3_REGION:ap-northeast-2}
+    bucket: ${S3_BUCKET:lab-uploads}
+    access-key: ${S3_ACCESS_KEY:minioadmin}
+    secret-key: ${S3_SECRET_KEY:minioadmin123}
+    path-style-access: ${S3_PATH_STYLE:true}

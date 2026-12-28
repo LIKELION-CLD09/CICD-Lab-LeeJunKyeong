@@ -1,0 +1,23 @@
+﻿# "test" 프로필에서만 읽힘
+# main의 application.yaml을 먼저 읽고, 아래에 적은 값만 덮어씀
+spring:
+  datasource:
+    # 메모리 DB라서 MySQL 서버나 DB_NAME 같은 환경변수가 필요 없음
+    # MODE=MySQL → MySQL 문법을 최대한 비슷하게 지원
+    # NON_KEYWORDS=USER → H2 예약어인 user를 테이블명으로 써도 오류가 나지 않게 함
+    url: jdbc:h2:mem:testdb;MODE=MySQL;DB_CLOSE_DELAY=-1;NON_KEYWORDS=USER
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      # 시작 시 테이블을 만들고, 끝나면 삭제
+      ddl-auto: create-drop
+
+app:
+  seed:
+    # main에서 기본값이 없는 항목이라 테스트용 가짜 값을 지정 (실제 계정 아님)
+    admin-email: admin@test.local
+    admin-password: test-admin-1234
+    user-email: user@test.local
+    user-password: test-user-1234

@@ -47,9 +47,10 @@ logs/
 docker-data/
 
 # Terraform
-.terraform/
+**/.terraform/
 *.tfstate
 *.tfstate.*
 *.tfvars
 !*.tfvars.example
+crash.log
 .terraform.lock.hcl

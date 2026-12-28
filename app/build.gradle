@@ -41,6 +41,9 @@ dependencies {
     implementation platform('software.amazon.awssdk:bom:2.25.60')
     implementation 'software.amazon.awssdk:s3'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+
+    // 테스트 실행 시에만 쓰는 메모리 DB
+    testRuntimeOnly 'com.h2database:h2'
 }
 
 tasks.named('test') {

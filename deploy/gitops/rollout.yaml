@@ -1,13 +1,16 @@
-﻿apiVersion: argoproj.io/v1alpha1
+﻿# Rollout: Deployment를 대신하는 Argo Rollouts 리소스 (카나리 방식으로 점진 배포)
+apiVersion: argoproj.io/v1alpha1
 kind: Rollout
 metadata:
   name: my-app-gitops
   namespace: deploy-lab
 spec:
   replicas: 2
+  # 롤백에 쓸 이전 버전(ReplicaSet) 보관 개수
   revisionHistoryLimit: 3
   selector:
     matchLabels:
+      # 아래 template의 labels와 반드시 같아야 함
       app: my-app-gitops
   template:
     metadata:
@@ -16,10 +19,33 @@ spec:
     spec:
       containers:
         - name: my-app
+          # latest 대신 커밋 SHA 태그를 사용해 배포 버전을 고정
           image: ghcr.io/likelion-cld09/cicd-lab-leejunkyeong:sha-057dbca
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
+          env:
+            # DB 파드 앞에 있는 Service 이름 (파드 안에서 localhost는 자기 자신이라 접속 불가)
+            - name: DB_HOST
+              value: reservation-db
+            # 환경 변수 값은 문자열이어야 하므로 숫자에 따옴표 필수
+            - name: DB_PORT
+              value: "3306"
+            - name: DB_NAME
+              value: reservation
+            - name: DB_USERNAME
+              value: root
+            # Public 저장소이므로 비밀번호는 적지 않고 클러스터의 Secret에서 읽음
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-secret
+                  key: password
+          envFrom:
+            # reservation-app과 동일하게 seed-secret의 모든 항목을 환경 변수로 주입
+            - secretRef:
+                name: seed-secret
+          # 이 검사를 통과한 파드만 Service 트래픽을 받음
           readinessProbe:
             httpGet:
               path: /actuator/health
@@ -29,10 +55,14 @@ spec:
   strategy:
     canary:
       steps:
+        # 새 버전을 절반(파드 1개)만 먼저 배포
         - setWeight: 50
+        # 15초 대기 후 자동으로 다음 단계 진행
         - pause: { duration: 15s }
+        # 전체를 새 버전으로 교체
         - setWeight: 100
 ---
+# Service: 클러스터 내부에서 앱 파드로 접속하는 고정 주소
 apiVersion: v1
 kind: Service
 metadata:
@@ -44,5 +74,6 @@ spec:
     app: my-app-gitops
   ports:
     - name: http
+      # Service가 받는 포트(80)를 컨테이너 포트(8080)로 전달
       port: 80
       targetPort: 8080

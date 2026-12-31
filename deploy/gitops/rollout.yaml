@@ -20,7 +20,7 @@ spec:
       containers:
         - name: my-app
           # latest 대신 커밋 SHA 태그를 사용해 배포 버전을 고정
-          image: ghcr.io/likelion-cld09/cicd-lab-leejunkyeong:sha-394947b
+          image: ghcr.io/likelion-cld09/cicd-lab-leejunkyeong:sha-39cf8b3
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080

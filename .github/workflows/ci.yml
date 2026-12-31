@@ -6,11 +6,10 @@ on:
     paths:
       - 'app/**'
       - '.github/workflows/ci.yml'
+  # PR에는 paths 필터를 두지 않는다.
+  # 이 job은 main의 필수 체크라서, 필터 때문에 실행되지 않으면 PR이 계속 대기 상태로 남아 병합할 수 없다.
   pull_request:
     branches: [ main ]
-    paths:
-      - 'app/**'
-      - '.github/workflows/ci.yml'
   workflow_dispatch:
 
 jobs:

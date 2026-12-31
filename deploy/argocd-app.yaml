@@ -7,7 +7,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/LIKELION-CLD09/CICD-Lab-LeeJunKyeong.git
-    targetRevision: main
+    targetRevision: gitops   # main → gitops (Argo CD가 볼 브랜치)
     path: deploy/gitops
   destination:
     server: https://kubernetes.default.svc
